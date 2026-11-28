@@ -1,6 +1,11 @@
 # Touchscreen Deadzone Filter
 
-A low-latency, driver-level Linux utility that lets you keep using a touchscreen with dead digitizer columns, cracked glass, or liquid damage producing erratic **ghost touches**.
+[![Python](https://img.shields.io/badge/Python-3-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
+[![Linux](https://img.shields.io/badge/Linux-evdev%20%2F%20uinput-FCC624?style=for-the-badge&logo=linux&logoColor=black)](#key-features)
+[![Wayland & X11](https://img.shields.io/badge/Wayland_%26_X11-Compatible-1F2937?style=for-the-badge)](#key-features)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg?style=for-the-badge)](LICENSE)
+
+Low-latency, driver-level **Linux** utility written in **Python 3** (`evdev`/`uinput`) that lets you keep using a touchscreen with dead digitizer columns, cracked glass, or liquid damage producing erratic **ghost touches** across **Wayland** and **X11**.
 
 Instead of disabling the entire touchscreen, it grabs exclusive access to the raw hardware (`EVIOCGRAB` via `evdev`), filters out contacts originating inside your defined deadzone(s), and exposes a clean virtual touchscreen via `uinput`.
 
@@ -28,6 +33,21 @@ Instead of disabling the entire touchscreen, it grabs exclusive access to the ra
 
 ---
 
+## Project Structure
+
+```text
+touchscreen-deadzone-filter/
+├── LICENSE                       # MIT License
+├── README.md                     # Documentation, CLI options, and troubleshooting
+├── requirements.txt              # Python dependency (evdev)
+├── touch_deadzone_filter.py      # Main evdev/uinput filter, calibration, and systemd manager
+├── test_filter.py                # Unit test suite for MT/ST filtering, clustering, and config I/O
+├── enable_touchscreen.sh         # Re-enable touchscreen in udev/libinput and modprobe
+└── disable_touchscreen.sh        # Emergency udev killswitch to block all touchscreen input
+```
+
+---
+
 ## Requirements
 
 - Linux kernel with `evdev` and `uinput` (`sudo modprobe uinput` if `/dev/uinput` is not already present)
@@ -48,7 +68,14 @@ sudo dnf install python3-evdev
 
 ## Quick Start
 
-### 1. Detect Ghost Touch Coordinates
+### 1. Clone the Repository
+
+```bash
+git clone https://github.com/Airless-KV/touchscreen-deadzone-filter.git
+cd touchscreen-deadzone-filter
+```
+
+### 2. Detect Ghost Touch Coordinates
 
 ```bash
 sudo python3 touch_deadzone_filter.py --detect
@@ -58,7 +85,7 @@ Leave the screen untouched (you can leave the terminal running in the background
 
 *(If ghost touches aren't firing right now, run `sudo python3 touch_deadzone_filter.py --calibrate` and tap the boundaries manually.)*
 
-### 2. Test Filtering Live
+### 3. Test Filtering Live
 
 ```bash
 # Mute a pinpoint circular spot (Center X=106, Y=1869, Radius=35 raw units):
@@ -76,7 +103,7 @@ sudo python3 touch_deadzone_filter.py --point-radius 106 1869 35 --deadzone-pct 
 
 Press `Ctrl+C` to stop and release the hardware device.
 
-### 3. Run Automatically on Boot (Systemd Service)
+### 4. Run Automatically on Boot (Systemd Service)
 
 ```bash
 sudo python3 touch_deadzone_filter.py --point-radius 106 1869 35 --install-service
@@ -141,3 +168,9 @@ python3 test_filter.py
 - **Touchscreen ignored by compositor / desktop**: If you previously blocked your touchscreen via `/etc/udev/rules.d/99-disable-touchscreen.rules` or `/etc/modprobe.d/blacklist-touchscreen.conf`, run `sudo ./enable_touchscreen.sh` so both the physical and filtered virtual devices can be seen by `libinput`.
 - **Emergency killswitch**: Run `sudo ./disable_touchscreen.sh` to immediately block all touchscreen input via `libinput` udev rules.
 - **`Device or resource busy` (`Errno 16`)**: The background systemd service already holds an exclusive grab on the physical touchscreen. Stop it first (`sudo systemctl stop touchscreen-deadzone.service`) before running the filter manually, or omit `--device` when running `--detect` to inspect the filtered virtual device instead.
+
+---
+
+## License
+
+Licensed under the [MIT License](LICENSE).
