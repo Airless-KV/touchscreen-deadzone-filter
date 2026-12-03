@@ -3,7 +3,7 @@
 set -e
 
 if [ "$EUID" -ne 0 ]; then
-    echo "Please run as root: sudo ./enable_touchscreen.sh"
+    echo "Please run as root: sudo ./scripts/enable_touchscreen.sh"
     exit 1
 fi
 

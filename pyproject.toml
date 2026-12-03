@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "touchscreen-deadzone-filter"
+version = "1.0.0"
+description = "Linux evdev/uinput touchscreen deadzone filter with full-screen curses TUI (tdf)"
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.9"
+dependencies = ["evdev"]
+
+[project.scripts]
+tdf = "touch_deadzone_filter:main"
+
+[tool.setuptools]
+py-modules = ["touch_deadzone_filter"]
+
+[tool.setuptools.packages.find]
+include = ["touchfilter_app*"]
