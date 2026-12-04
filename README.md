@@ -4,7 +4,7 @@
 [![Linux](https://img.shields.io/badge/Linux-evdev%20%2F%20uinput-FCC624?style=for-the-badge&logo=linux&logoColor=black)](#key-features)
 [![Wayland & X11](https://img.shields.io/badge/Wayland_%26_X11-Compatible-1F2937?style=for-the-badge)](#key-features)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg?style=for-the-badge)](LICENSE)
-[![CI](https://github.com/Airless-KV/touchscreen-deadzone-filter/actions/workflows/ci.yml/badge.svg)](https://github.com/Airless-KV/touchscreen-deadzone-filter/actions/workflows/ci.yml)
+[![CI](https://img.shields.io/github/actions/workflow/status/Airless-KV/touchscreen-deadzone-filter/ci.yml?branch=main&style=for-the-badge&logo=githubactions&logoColor=white&label=CI)](https://github.com/Airless-KV/touchscreen-deadzone-filter/actions/workflows/ci.yml)
 
 Low-latency, driver-level **Linux** utility written in **Python 3** (`evdev`/`uinput`) that lets you keep using a touchscreen with dead digitizer columns, cracked glass, or liquid damage producing erratic **ghost touches** across **Wayland** and **X11**.
 
@@ -17,10 +17,18 @@ Instead of disabling the entire touchscreen, it grabs exclusive access to the ra
 ## How It Works
 
 ```text
-+--------------------+     EVIOCGRAB     +-----------------------+     uinput     +----------------------------+
-|  Raw Touchscreen   | ----------------> |   tdf MT-B Filter     | -------------> |  libinput / Wayland / X11  |
-| /dev/input/eventN  |   (exclusive)     | (raw digitizer space) |  (virtual dev) | Hyprland, Sway, GNOME, KDE |
-+--------------------+                   +-----------------------+                +----------------------------+
++-------------------+   EVIOCGRAB   +-----------------------+
+|  Raw Touchscreen  | ------------> |   tdf MT-B Filter     |
+| /dev/input/eventN |  (exclusive)  | (raw digitizer space) |
++-------------------+               +-----------+-----------+
+                                                |
+                                     uinput     |
+                                  (virtual dev) |
+                                                v
+                                 +----------------------------+
+                                 |  libinput / Wayland / X11  |
+                                 | Hyprland, Sway, GNOME, KDE |
+                                 +----------------------------+
 ```
 
 Because filtering runs in **raw digitizer coordinate space** before the compositor applies display transforms, your deadzones stay locked to the physical screen damage even when rotating a 2-in-1 laptop or tablet across landscape and portrait orientations.
@@ -64,6 +72,8 @@ touchscreen-deadzone-filter/
 ├── install.sh                     # Installs global `/usr/local/bin/tdf` command
 ├── requirements.txt               # Python dependency (evdev)
 ├── touch_deadzone_filter.py       # Main entry point & systemd service target
+├── docs/
+│   └── tui-dashboard.png          # TUI dashboard screenshot
 ├── touchfilter_app/               # Modular core, grid, service, CLI, and curses TUI
 │   ├── __init__.py
 │   ├── core.py
@@ -126,12 +136,12 @@ sudo tdf
 
 ### 2. TUI Keybindings
 
-- **Global:** `1`–`5` / `←` `→` / `Tab` switch tabs • `↑↓` / `PgUpDn` / `Home` / `End` scroll • `w` switch pane focus (Dashboard & Service) • Mouse click/scroll (`Shift`+drag to copy text) • `?` help overlay • `q` quit cleanly
-- **Dashboard `[1]`:** `D` Detect • `C` Calibrate • `G` Web Grid • `P` Bypass toggle • `R` Restart service
+- **Global:** `1`–`5` / `←` `→` / `Tab` switch tabs • `↑↓` / `PgUpDn` / `Home` / `End` scroll • `w` switch pane focus (Dashboard & Service) • `h`/`l` (`<`/`>`, `0` reset) pan focused logs horizontally • Mouse click/scroll (`Shift`+drag to copy text) • `?` help overlay • `q` quit cleanly
+- **Dashboard `[1]`:** `D` Detect • `C` Calibrate • `G` Web Grid • `M` Pass-Through/Strict toggle • `P` Bypass toggle • `R` Restart service
 - **Detect `[2]`:** `Space`/`Enter` start or stop capture • `-`/`+` delay • `[`/`]` min-hits • `v` target (`Virt`/`Phys`) • `g` ghosts-only • `a`/`n` all/none • `s` save checked zones
 - **Zones `[3]`:** `↑↓`/`jk` move & highlight on map • `/` filter • `+` add (`Circle`/`Rect`/`Edge`/`AllowHole`) • `e` edit in-place (`Arrows`/`hjkl` 1%, `HJKL`/`f` 0.25%, `+/-` resize, `Enter` save, `Esc` revert) • `m` merge subsumed/overlapping circles • `c` conditions • `p` profiles • `Space` mark • `d` delete • `X` clear all • `t` Pass-Through/Strict
 - **Calibrate `[4]`:** `Enter`/`Space` start 2-tap wizard • `-`/`+` safety padding (`0.0%`–`10.0%`, step `0.5%`) • `s` save • `r` recalibrate • `Esc` cancel
-- **Service `[5]`:** `↑↓`/`jk` select device • `a` toggle `[OTHER]` non-touch devices • `/` filter devices • `e` set `[TOUCH]` device • `i` install/update service • `r` restart • `x` stop • `u` uninstall • `h` hot-reload • `p` bypass toggle • `g` localhost web grid test & visual zone editor
+- **Service `[5]`:** `↑↓`/`jk` select device • `a` toggle `[OTHER]` non-touch devices • `/` filter devices • `e` set `[TOUCH]` device • `i` install/update service • `r` restart • `x` stop • `u` uninstall • `h` hot-reload (`H` when logs focused) • `p` bypass toggle • `g` localhost web grid test & visual zone editor
 
 ### 3. Test & Visualize Filtering
 
