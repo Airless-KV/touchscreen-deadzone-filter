@@ -874,6 +874,36 @@ def _has_cli_action_flags(args):
     ])
 
 
+def _poll_keyboard_watcher(fd, kb_watchers, watch_fds, filter_engine, emit_stats):
+    """Reads kill-switch key events from `fd`; detaches and closes disconnected keyboards on OSError."""
+    entry = kb_watchers.get(fd)
+    if entry is None:
+        return False
+    kb, watcher = entry
+    try:
+        for kev in kb.read():
+            if watcher.process_key_event(kev.type, kev.code, kev.value):
+                filter_engine.bypass = not filter_engine.bypass
+                print(
+                    f"[BYPASS] Hardware chord Ctrl+Alt+F12 -> {'ENABLED (all touches pass)' if filter_engine.bypass else 'DISABLED (filtering active)'}",
+                    flush=True,
+                )
+                emit_stats(active=True)
+    except BlockingIOError:
+        pass
+    except OSError:
+        kb_watchers.pop(fd, None)
+        while fd in watch_fds:
+            watch_fds.remove(fd)
+        try:
+            kb.close()
+        except Exception:
+            pass
+        print(f"[KILLSWITCH] Keyboard {getattr(kb, 'name', fd)} disconnected; watcher detached.", file=sys.stderr, flush=True)
+        return False
+    return True
+
+
 def main(script_path=None):
     parser = build_parser()
     args = parser.parse_args()
@@ -1130,9 +1160,14 @@ def main(script_path=None):
             "updated_at": time.time(),
         })
 
+    cleaned = {"done": False}
+
     def cleanup():
+        if cleaned["done"]:
+            return
+        cleaned["done"] = True
         _emit_stats(active=False)
-        for kb, _ in kb_watchers.values():
+        for kb, _ in list(kb_watchers.values()):
             try:
                 kb.close()
             except Exception:
@@ -1234,18 +1269,7 @@ def main(script_path=None):
                     except BlockingIOError:
                         pass
                 elif fd in kb_watchers:
-                    kb, watcher = kb_watchers[fd]
-                    try:
-                        for kev in kb.read():
-                            if watcher.process_key_event(kev.type, kev.code, kev.value):
-                                filter_engine.bypass = not filter_engine.bypass
-                                print(
-                                    f"[BYPASS] Hardware chord Ctrl+Alt+F12 -> {'ENABLED (all touches pass)' if filter_engine.bypass else 'DISABLED (filtering active)'}",
-                                    flush=True,
-                                )
-                                _emit_stats(active=True)
-                    except (BlockingIOError, OSError):
-                        pass
+                    _poll_keyboard_watcher(fd, kb_watchers, watch_fds, filter_engine, _emit_stats)
     except KeyboardInterrupt:
         pass
     finally:

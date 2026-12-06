@@ -58,10 +58,12 @@ from touchfilter_app.core import (
     sort_and_classify_devices,
     write_daemon_stats,
 )
+from touchfilter_app.cli import _poll_keyboard_watcher
 from touchfilter_app.grid import compute_braille_map, compute_grid_matrix, pct_payload_to_zones, start_grid_server
 from touchfilter_app.service import (
     ProcResourceSampler,
     compute_service_uptime,
+    ensure_service_uses_config,
     format_aspect_ratio,
     format_daemon_telemetry,
     format_display_specs,
@@ -1313,6 +1315,78 @@ class TestTouchDeadzoneFilter(unittest.TestCase):
             finally:
                 srv.shutdown()
                 srv.server_close()
+
+    def test_systemd_uses_active_python_and_kb_disconnect_detaches(self):
+        """Systemd unit uses sys.executable/venv python and unplugged keyboards detach cleanly."""
+        import errno
+        from types import SimpleNamespace
+        from unittest import mock
+
+        venv_py = "/home/user/.local/share/pipx/venvs/touchscreen-deadzone-filter/bin/python"
+        unit = generate_systemd_service(["--config", "/tmp/custom.json"], python_executable=venv_py)
+        self.assertIn(f"ExecStart={venv_py} ", unit)
+
+        with mock.patch("touchfilter_app.service.sys.executable", venv_py):
+            unit_auto = generate_systemd_service(["--config", "/tmp/custom.json"])
+            self.assertIn(f"ExecStart={venv_py} ", unit_auto)
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            svc_path = os.path.join(tmpdir, "tdf.service")
+            with mock.patch("touchfilter_app.service.SERVICE_PATH", svc_path), \
+                 mock.patch("touchfilter_app.service.sys.executable", venv_py), \
+                 mock.patch("touchfilter_app.service.run_cmd") as mock_run:
+                ensure_service_uses_config("/tmp/custom.json")
+            with open(svc_path, "r") as f:
+                written = f.read()
+            self.assertIn(f"ExecStart={venv_py} ", written)
+            self.assertIn("--config /tmp/custom.json", written)
+            self.assertEqual(mock_run.call_count, 3)
+
+        # BlockingIOError keeps watcher attached; Ctrl+Alt+F12 toggles bypass; OSError detaches fd
+        class _FakeKb:
+            def __init__(self, name, behavior):
+                self.name = name
+                self._behavior = behavior
+                self.closed = False
+
+            def read(self):
+                if callable(self._behavior):
+                    return self._behavior()
+                raise self._behavior
+
+            def close(self):
+                self.closed = True
+
+        engine = TouchFilterMT([])
+        emitted = []
+        chord_events = [
+            SimpleNamespace(type=ecodes.EV_KEY, code=ecodes.KEY_LEFTCTRL, value=1),
+            SimpleNamespace(type=ecodes.EV_KEY, code=ecodes.KEY_LEFTALT, value=1),
+            SimpleNamespace(type=ecodes.EV_KEY, code=ecodes.KEY_F12, value=1),
+        ]
+        kb_ok = _FakeKb("Builtin Keyboard", lambda: list(chord_events))
+        kb_watchers = {10: (kb_ok, KillSwitchWatcher())}
+        watch_fds = [3, 10]
+        self.assertTrue(_poll_keyboard_watcher(10, kb_watchers, watch_fds, engine, lambda active=True: emitted.append(active)))
+        self.assertTrue(engine.bypass)
+        self.assertEqual(emitted, [True])
+        self.assertIn(10, watch_fds)
+
+        kb_eagain = _FakeKb("EAGAIN Keyboard", BlockingIOError(errno.EAGAIN, "try again"))
+        kb_watchers[11] = (kb_eagain, KillSwitchWatcher())
+        watch_fds.append(11)
+        self.assertTrue(_poll_keyboard_watcher(11, kb_watchers, watch_fds, engine, lambda active=True: emitted.append(active)))
+        self.assertIn(11, kb_watchers)
+        self.assertIn(11, watch_fds)
+        self.assertFalse(kb_eagain.closed)
+
+        kb_gone = _FakeKb("USB Keyboard", OSError(errno.ENODEV, "No such device"))
+        kb_watchers[12] = (kb_gone, KillSwitchWatcher())
+        watch_fds.append(12)
+        self.assertFalse(_poll_keyboard_watcher(12, kb_watchers, watch_fds, engine, lambda active=True: emitted.append(active)))
+        self.assertNotIn(12, kb_watchers)
+        self.assertNotIn(12, watch_fds)
+        self.assertTrue(kb_gone.closed)
 
 
 if __name__ == '__main__':

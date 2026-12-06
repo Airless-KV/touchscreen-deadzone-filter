@@ -216,18 +216,22 @@ def get_service_logs(lines=10, compact=True):
         return [f"(could not read journalctl: {e})"]
 
 
-def ensure_service_uses_config(config_path, script_path=None):
-    """Updates systemd service to use --config and restarts it."""
-    target_script = os.path.abspath(script_path or DEFAULT_SCRIPT_PATH)
-    exec_line = f"/usr/bin/python3 {shlex.quote(target_script)} --config {shlex.quote(config_path)}"
-    content = f"""[Unit]
+def _resolve_python_executable(python_executable=None):
+    """Returns the active Python interpreter path without dereferencing venv symlinks."""
+    exe = python_executable or sys.executable or "/usr/bin/python3"
+    return os.path.abspath(exe)
+
+
+def _format_systemd_unit(exec_cmd):
+    """Formats the `touchscreen-deadzone.service` systemd unit file contents."""
+    return f"""[Unit]
 Description=Touchscreen Deadzone Filter & Ghost Touch Ignorer
 After=systemd-modules-load.service local-fs.target
 Wants=systemd-modules-load.service
 
 [Service]
 Type=simple
-ExecStart={exec_line}
+ExecStart={exec_cmd}
 Restart=always
 RestartSec=3
 KillMode=process
@@ -235,6 +239,14 @@ KillMode=process
 [Install]
 WantedBy=multi-user.target
 """
+
+
+def ensure_service_uses_config(config_path, script_path=None, python_executable=None):
+    """Updates systemd service to use --config and restarts it."""
+    target_script = os.path.abspath(script_path or DEFAULT_SCRIPT_PATH)
+    py_exe = _resolve_python_executable(python_executable)
+    exec_line = f"{shlex.quote(py_exe)} {shlex.quote(target_script)} --config {shlex.quote(config_path)}"
+    content = _format_systemd_unit(exec_line)
     with open(SERVICE_PATH, "w") as f:
         f.write(content)
     run_cmd(["systemctl", "daemon-reload"])
@@ -282,9 +294,10 @@ def reload_or_restart_service(config_path):
     return "restarted"
 
 
-def generate_systemd_service(cmd_args, script_path=None):
+def generate_systemd_service(cmd_args, script_path=None, python_executable=None):
     """Generates a systemd service unit string."""
     target_script = os.path.abspath(script_path or DEFAULT_SCRIPT_PATH)
+    py_exe = _resolve_python_executable(python_executable)
     strip_flags = {
         '--install-service', '--uninstall-service', '--print-service',
         '--no-color', '--yes', '-y', '--save', '--replace', '--menu', '--tui', '--run',
@@ -294,23 +307,9 @@ def generate_systemd_service(cmd_args, script_path=None):
         if os.path.exists(DEFAULT_CONFIG_PATH) and not filtered_args:
             filtered_args = ['--config', DEFAULT_CONFIG_PATH]
     joined_args = (" " + shlex.join(filtered_args)) if filtered_args else ""
-    exec_cmd = f"/usr/bin/python3 {shlex.quote(target_script)}{joined_args}"
+    exec_cmd = f"{shlex.quote(py_exe)} {shlex.quote(target_script)}{joined_args}"
 
-    return f"""[Unit]
-Description=Touchscreen Deadzone Filter & Ghost Touch Ignorer
-After=systemd-modules-load.service local-fs.target
-Wants=systemd-modules-load.service
-
-[Service]
-Type=simple
-ExecStart={exec_cmd}
-Restart=always
-RestartSec=3
-KillMode=process
-
-[Install]
-WantedBy=multi-user.target
-"""
+    return _format_systemd_unit(exec_cmd)
 
 
 def install_service(cmd_args, script_path=None):
