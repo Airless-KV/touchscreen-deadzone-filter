@@ -239,19 +239,19 @@ impl Cli {
             z.with_conditions(self.min_pressure, self.min_touch_major, self.max_duration)
         };
 
-        for c in self.point_radius.chunks_exact(3) {
+        for c in self.point_radius.as_chunks::<3>().0 {
             zones.push(cond(Zone::circle(c[0], c[1], c[2], "cli-circle")));
         }
-        for c in self.point_radius_pct.chunks_exact(3) {
+        for c in self.point_radius_pct.as_chunks::<3>().0 {
             let cx = from_pct(c[0], xmin, xmax);
             let cy = from_pct(c[1], ymin, ymax);
             let r = ((c[2] / 100.0) * xspan).round().max(1.0) as i32;
             zones.push(cond(Zone::circle(cx, cy, r, format!("spot-{:.1}%", c[2]))));
         }
-        for r in self.deadzone.chunks_exact(4) {
+        for r in self.deadzone.as_chunks::<4>().0 {
             zones.push(cond(Zone::rect(r[0], r[1], r[2], r[3], "cli-rect")));
         }
-        for r in self.deadzone_pct.chunks_exact(4) {
+        for r in self.deadzone_pct.as_chunks::<4>().0 {
             zones.push(cond(Zone::rect(
                 from_pct(r[0], xmin, xmax),
                 from_pct(r[1], ymin, ymax),
@@ -296,7 +296,7 @@ impl Cli {
                 format!("edge-bottom-{p:.1}%"),
             )));
         }
-        for r in self.exclude_pct.chunks_exact(4) {
+        for r in self.exclude_pct.as_chunks::<4>().0 {
             zones.push(
                 Zone::rect(
                     from_pct(r[0], xmin, xmax),
@@ -308,7 +308,7 @@ impl Cli {
                 .with_allow(true),
             );
         }
-        for c in self.exclude_circle_pct.chunks_exact(3) {
+        for c in self.exclude_circle_pct.as_chunks::<3>().0 {
             let cx = from_pct(c[0], xmin, xmax);
             let cy = from_pct(c[1], ymin, ymax);
             let r = ((c[2] / 100.0) * xspan).round().max(1.0) as i32;

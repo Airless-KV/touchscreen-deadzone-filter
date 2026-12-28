@@ -73,33 +73,33 @@ pub fn compute_braille_map(
             let mut has_block = false;
             let mut max_hit = 0usize;
 
-            for dr in 0..4 {
+            for (dr, bit_row) in BRAILLE_BITS.iter().enumerate() {
                 let sy = r * 4 + dr;
                 let y = ymin + (((sy as f64 + 0.5) / sub_h as f64) * yspan) as i32;
-                for dc in 0..2 {
+                for (dc, &bit) in bit_row.iter().enumerate() {
                     let sx = c * 2 + dc;
                     let x = xmin + (((sx as f64 + 0.5) / sub_w as f64) * xspan) as i32;
 
                     let h = hit_grid[sy * sub_w + sx];
                     if h > 0 {
-                        bits |= BRAILLE_BITS[dr][dc];
+                        bits |= bit;
                         max_hit = max_hit.max(h);
                         continue;
                     }
                     if let Some(sz) = sel_zone {
                         if sz.contains(x, y) {
-                            bits |= BRAILLE_BITS[dr][dc];
+                            bits |= bit;
                             has_sel = true;
                             continue;
                         }
                     }
                     if zones.iter().any(|z| z.allow && z.contains(x, y)) {
-                        bits |= BRAILLE_BITS[dr][dc];
+                        bits |= bit;
                         has_allow = true;
                         continue;
                     }
                     if evaluate_zones(zones, x, y, None, None, None) {
-                        bits |= BRAILLE_BITS[dr][dc];
+                        bits |= bit;
                         has_block = true;
                     }
                 }
@@ -177,6 +177,6 @@ pub fn render_terminal_map(
     for _ in 0..cols {
         out.push('─');
     }
-    out.push_str("┘");
+    out.push('┘');
     out
 }

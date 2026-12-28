@@ -142,7 +142,7 @@ pub fn cluster_hits(
         });
     }
 
-    clusters.sort_by(|a, b| b.hits.cmp(&a.hits));
+    clusters.sort_by_key(|c| std::cmp::Reverse(c.hits));
     clusters
 }
 

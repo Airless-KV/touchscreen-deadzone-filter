@@ -267,14 +267,12 @@ pub fn find_duplicate_zone(zone: &Zone, existing: &[Zone], tol: i32) -> Option<u
             (
                 ZoneShape::Rect { x1: ax1, y1: ay1, x2: ax2, y2: ay2 },
                 ZoneShape::Rect { x1: bx1, y1: by1, x2: bx2, y2: by2 },
-            ) => {
-                if (ax1 - bx1).abs() <= tol
-                    && (ay1 - by1).abs() <= tol
-                    && (ax2 - bx2).abs() <= tol
-                    && (ay2 - by2).abs() <= tol
-                {
-                    return Some(idx);
-                }
+            ) if (ax1 - bx1).abs() <= tol
+                && (ay1 - by1).abs() <= tol
+                && (ax2 - bx2).abs() <= tol
+                && (ay2 - by2).abs() <= tol =>
+            {
+                return Some(idx);
             }
             _ => {}
         }

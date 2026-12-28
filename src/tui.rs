@@ -458,14 +458,10 @@ impl App {
                 }
             }
             KeyCode::Char('a') => {
-                for f in &mut self.cluster_checked {
-                    *f = true;
-                }
+                self.cluster_checked.fill(true);
             }
             KeyCode::Char('n') => {
-                for f in &mut self.cluster_checked {
-                    *f = false;
-                }
+                self.cluster_checked.fill(false);
             }
             KeyCode::Char('s') => {
                 let mut added = 0usize;

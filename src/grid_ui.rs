@@ -209,13 +209,11 @@ impl GridApp {
                     "ADDED CIRCLE DEADZONE".into()
                 };
             }
-            Tool::Rect => {
-                if (rx1 - rx0).abs() > 15 && (ry1 - ry0).abs() > 15 {
-                    self.push_undo();
-                    self.cfg.zones.push(Zone::rect(rx0, ry0, rx1, ry1, "grid-rect"));
-                    self.dirty = true;
-                    self.status_msg = "ADDED RECT DEADZONE".into();
-                }
+            Tool::Rect if (rx1 - rx0).abs() > 15 && (ry1 - ry0).abs() > 15 => {
+                self.push_undo();
+                self.cfg.zones.push(Zone::rect(rx0, ry0, rx1, ry1, "grid-rect"));
+                self.dirty = true;
+                self.status_msg = "ADDED RECT DEADZONE".into();
             }
             _ => {}
         }
@@ -558,6 +556,7 @@ fn draw_vline(buf: &mut [u32], w: i32, h: i32, x: i32, y0: i32, y1: i32, col: u3
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn fill_rect_blend(buf: &mut [u32], w: i32, h: i32, x0: i32, y0: i32, x1: i32, y1: i32, col: u32, alpha: u8) {
     let lx = x0.min(x1).max(0);
     let rx = x0.max(x1).min(w - 1);
@@ -572,6 +571,7 @@ fn fill_rect_blend(buf: &mut [u32], w: i32, h: i32, x0: i32, y0: i32, x1: i32, y
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn draw_rect_outline(buf: &mut [u32], w: i32, h: i32, x0: i32, y0: i32, x1: i32, y1: i32, col: u32) {
     draw_hline(buf, w, h, x0, x1, y0, col);
     draw_hline(buf, w, h, x0, x1, y1, col);
@@ -579,6 +579,7 @@ fn draw_rect_outline(buf: &mut [u32], w: i32, h: i32, x0: i32, y0: i32, x1: i32,
     draw_vline(buf, w, h, x1, y0, y1, col);
 }
 
+#[allow(clippy::too_many_arguments)]
 fn fill_circle_blend(buf: &mut [u32], w: i32, h: i32, cx: i32, cy: i32, r: i32, col: u32, alpha: u8) {
     let r2 = (r as i64) * (r as i64);
     let ty = (cy - r).max(0);
@@ -670,6 +671,7 @@ fn glyph_5x7(ch: char) -> [u8; 7] {
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn draw_text(buf: &mut [u32], w: i32, h: i32, x0: i32, y0: i32, text: &str, col: u32, scale: i32) {
     let mut cx = x0;
     for ch in text.chars() {
