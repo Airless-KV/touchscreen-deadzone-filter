@@ -3,7 +3,6 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 TARGET_BIN="/usr/local/bin/tdf"
-ENTRY_SCRIPT="${SCRIPT_DIR}/touch_deadzone_filter.py"
 
 if [[ "${1:-}" == "--uninstall" ]]; then
     if [[ "$EUID" -ne 0 ]]; then
@@ -18,15 +17,25 @@ if [[ "${1:-}" == "--uninstall" ]]; then
     exit 0
 fi
 
-if [[ "$EUID" -ne 0 ]]; then
-    exec sudo bash "$0" "$@"
+export PATH="$HOME/.cargo/bin:$PATH"
+if ! command -v cargo >/dev/null 2>&1; then
+    echo "[!] cargo not found. Install Rust via rustup or your package manager."
+    exit 1
 fi
 
-chmod +x "$ENTRY_SCRIPT"
-ln -sf "$ENTRY_SCRIPT" "$TARGET_BIN"
-echo "[✓] Installed global command: $TARGET_BIN -> $ENTRY_SCRIPT"
+echo "[*] Building optimized release binary (tdf)..."
+cargo build --release --manifest-path "${SCRIPT_DIR}/Cargo.toml"
+
+BIN_SRC="${SCRIPT_DIR}/target/release/tdf"
+if [[ "$EUID" -ne 0 ]]; then
+    sudo install -Dm755 "$BIN_SRC" "$TARGET_BIN"
+else
+    install -Dm755 "$BIN_SRC" "$TARGET_BIN"
+fi
+
+echo "[✓] Installed native binary: $TARGET_BIN ($(du -h "$TARGET_BIN" | cut -f1))"
 echo ""
-echo "You can now launch the full-screen TUI from anywhere with:"
+echo "Launch the 4-tab TUI from anywhere with:"
 echo "  sudo tdf"
-echo "Or open in read-only mode (status, zones & web grid test):"
-echo "  tdf"
+echo "Or open the native fullscreen touch grid tester (no sudo needed to view/test):"
+echo "  tdf --grid-test"

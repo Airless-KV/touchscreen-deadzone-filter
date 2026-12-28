@@ -8,5 +8,6 @@ venv/
 build/
 dist/
 .DS_Store
+/target
 deadzone.json
 touchscreen-deadzone.json
